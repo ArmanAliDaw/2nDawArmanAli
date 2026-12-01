@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ nom }} — Alquiler por año</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+
+<body>
+
+    <!-- =========================================================
+         CABECERA
+    ========================================================== -->
+    <header class="page-header">
+        <h1>{{ nom }}</h1>
+    </header>
+
+    <!-- Botón volver -->
+    <div class="tornar-container">
+        <a class="btn-tornar" href="{{ url_for('dashboard') }}">← Volver al dashboard</a>
+    </div>
+
+    <!-- =========================================================
+         EXPLICACIÓN DEL TERRITORIO
+    ========================================================== -->
+    <section class="explicacio">
+        <h2>{{ nom }}</h2>
+        <p>
+            Evolución histórica del alquiler medio mensual en este territorio.
+            Nivel administrativo: <strong>{{ nivell }}</strong>.
+        </p>
+        <p style="margin-top: var(--s-3);">
+            Los años sin dato no aparecen. <strong>2026</strong> es un año parcial (datos incompletos).
+        </p>
+    </section>
+
+    <!-- =========================================================
+         FILTROS
+    ========================================================== -->
+    <form class="filtres" method="get" action="{{ url_for('detail', nom=nom) }}">
+        <label>
+            Ordenar por
+            <select name="order">
+                <option value="any" {% if order=='any' %}selected{% endif %}>Año</option>
+                <option value="lloguer" {% if order=='lloguer' %}selected{% endif %}>Alquiler</option>
+                <option value="canvi" {% if order=='canvi' %}selected{% endif %}>Cambio %</option>
+            </select>
+        </label>
+
+        <label>
+            Dirección
+            <select name="direccion">
+                <option value="asc" {% if direccion=='asc' %}selected{% endif %}>Ascendente</option>
+                <option value="desc" {% if direccion=='desc' %}selected{% endif %}>Descendente</option>
+            </select>
+        </label>
+
+        <label>
+            Vista
+            <select name="vista">
+                <option value="tarjetas" {% if vista=='tarjetas' %}selected{% endif %}>Tabla</option>
+                <option value="graficos" {% if vista=='graficos' %}selected{% endif %}>Gráfico</option>
+                <option value="ambos" {% if vista=='ambos' %}selected{% endif %}>Ambos</option>
+            </select>
+        </label>
+
+        <input type="submit" value="Aplicar">
+    </form>
+
+    <p class="resultats">{{ years|length }} años con datos</p>
+
+    <!-- =========================================================
+         AVISO SI NO HAY DATOS
+    ========================================================== -->
+    {% if years|length == 0 %}
+    <section class="explicacio">
+        <h2>Sin datos</h2>
+        <p>No hay años con datos disponibles para este territorio.</p>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         INSIGHTS
+    ========================================================== -->
+    {% if insightYears %}
+    <section class="explicacio">
+        <h2>Insights de {{ nom }}</h2>
+        <div class="insights">
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Año más caro</p>
+                <h3>{{ insightYears.caro.any }}</h3>
+                <p class="preu">{{ "%.2f"|format(insightYears.caro.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Año más barato</p>
+                <h3>{{ insightYears.barato.any }}</h3>
+                <p class="preu">{{ "%.2f"|format(insightYears.barato.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Diferencia</p>
+                <h3>{{ "%.2f"|format(insightYears.caro.lloguer - insightYears.barato.lloguer) }} €</h3>
+                <p class="preu" style="font-size: 1rem; color: var(--text-muted);">entre el año más caro y el más barato
+                </p>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         VISTA TABLA
+    ========================================================== -->
+    {% if vista in ['tarjetas', 'ambos'] and years|length > 0 %}
+    <section class="chart-container">
+        <div class="targeta-grafica">
+            <h2>Alquiler por año — {{ nom }}</h2>
+            <p>
+                <strong>Cómo leerla:</strong> cada fila es un año. La columna "Cambio" muestra la variación
+                porcentual respecto al año anterior.
+            </p>
+
+            <div class="table-container" style="margin-top: var(--s-5);">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Año</th>
+                            <th>Alquiler (€/mes)</th>
+                            <th>Cambio vs año anterior</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for y in years %}
+                        <tr>
+                            <td>{{ y.any }}</td>
+                            <td>{{ "%.2f"|format(y.lloguer) }} €</td>
+                            <td>
+                                {% if y.canvi is none %}
+                                <span style="color: var(--text-faint);">–</span>
+                                {% else %}
+                                <span class="{{ 'puja' if y.canvi >= 0 else 'baixa' }}">
+                                    {{ '▲' if y.canvi >= 0 else '▼' }}
+                                    {{ "%.1f"|format(y.canvi) }}%
+                                </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         VISTA GRÁFICO
+    ========================================================== -->
+    {% if vista in ['graficos', 'ambos'] and years|length > 0 %}
+    <section class="chart-container">
+        <div class="targeta-grafica">
+            <h2>Evolución del alquiler en {{ nom }}</h2>
+            <p>
+                <strong>Cómo leerla:</strong> cada punto representa el alquiler medio mensual de ese año.
+                La línea muestra la tendencia general.
+            </p>
+            <img src="{{ url_for('static', filename='grafica_anos.png') }}"
+                alt="Gráfico de evolución del alquiler en {{ nom }}">
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         FUENTE Y METODOLOGÍA
+    ========================================================== -->
+    <section class="explicacio">
+        <h2>Fuente y metodología</h2>
+    
+        <h3 style="margin-top: var(--s-4); font-size: 1.1rem; color: var(--accent);">
+            📊 Datos del alquiler
+        </h3>
+        <p>
+            <strong>Portal de Datos Abiertos del Ayuntamiento de Barcelona</strong><br>
+            Fuente:
+            <a href="https://portaldades.ajuntament.barcelona.cat/es/estad%C3%ADsticas/b37xv8wcjh" target="_blank"
+                rel="noopener">
+                Precio medio (€) del alquiler de viviendas
+            </a>
+        </p>
+        <ul>
+            <li><strong>Unidad:</strong> media mensual en euros.</li>
+            <li><strong>Licencia:</strong> CC BY 4.0.</li>
+            <li><strong>Publicación:</strong> 22/11/2026.</li>
+            <li>Los valores "<strong>–</strong>" indican que no hay un dato disponible; no se consideran cero.</li>
+            <li>El CSV utiliza punto y coma para separar columnas y coma para los decimales; la aplicación adapta el formato
+                decimal para poder realizar los cálculos.</li>
+        </ul>
+    
+        <h3 style="margin-top: var(--s-5); font-size: 1.1rem; color: var(--accent);">
+            🗺️ Mapa interactivo (dashboard principal)
+        </h3>
+        <p>
+            <strong>OpenData Barcelona — Unitats Administratives</strong><br>
+            Fuente:
+            <a href="https://opendata-ajuntament.barcelona.cat/data/en/dataset/20170706-districtes-barris" target="_blank" rel="noopener">
+                Límites administrativos de los barrios de Barcelona
+            </a>
+        </p>
+        <ul>
+            <li><strong>Formato original:</strong> TopoJSON (Topology).</li>
+            <li><strong>Conversión:</strong> de TopoJSON a GeoJSON mediante la librería
+                <a href="https://github.com/topojson/topojson-client" target="_blank" rel="noopener">topojson-client</a>.
+            </li>
+            <li><strong>Renderizado:</strong> librería
+                <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>
+                sobre un mapa base de
+                <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>.
+            </li>
+            <li><strong>Nota técnica:</strong> el CSV original tenía problemas de codificación (caracteres como
+                <em>el Barri Gòtic</em> aparecían como <em>el Barri G tic</em>). Se ha aplicado un mapeo explícito
+                (<code>BARRI_MAPPING</code>) para relacionar correctamente los nombres del GeoJSON con los del CSV.
+            </li>
+        </ul>
+    
+        <!-- ✅ Limitaciones dentro de <details> colapsable -->
+        <details style="margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--border);">
+            <summary
+                style="cursor: pointer; list-style: none; user-select: none; font-family: var(--font-mono); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); transition: color var(--t) var(--ease);">
+                Ver limitaciones y uso de los datos
+            </summary>
+            <ul style="margin-top: var(--s-3);">
+                <li>Este CSV tenía datos rotos (ej. <em>el Barri Gòtic</em>, <em>la Sagrada Família</em>…). No funcionaba
+                    con encoding UTF-8; se guardó el CSV con encoding ANSI y en <code>load_data()</code> se usa
+                    <code>latin-1</code> para poder leerlo.</li>
+                <li>Los valores "<strong>–</strong>" indican que no hay un dato disponible; no se consideran cero.</li>
+                <li>Los años sin dato no aparecen en la tabla ni en el gráfico.</li>
+                <li><strong>2026</strong> es un año parcial (datos incompletos), por lo que sus valores no son comparables
+                    con los años anteriores.</li>
+                <li>La columna "Cambio %" muestra la variación respecto al año <strong>inmediatamente anterior</strong>, no
+                    respecto a un año base fijo.</li>
+            </ul>
+        </details>
+    </section>
+
+</body>
+
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alquiler en Barcelona</title>
+    {% if mostrar_mapa %}
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    {% endif %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+
+<body>
+
+    <header class="page-header">
+        <h1>Alquiler en Barcelona</h1>
+    </header>
+
+    <section class="explicacio">
+        <h2>Alquiler medio mensual por territorio — 2025</h2>
+        <p>
+            Cada tarjeta muestra el alquiler medio mensual (€) en 2025 y cuánto ha cambiado desde 2014.
+            {% if mostrar_mapa %}
+            Haz clic en un barrio del mapa para ver su precio. Pasa el ratón por las tarjetas para resaltar el barrio en
+            el mapa.
+            {% else %}
+            Selecciona el filtro <strong>Nivel = Barrio</strong> para ver el mapa interactivo.
+            {% endif %}
+        </p>
+    </section>
+
+    <!-- =========================================================
+         FILTROS
+    ========================================================== -->
+    <form class="filtres" method="get" action="{{ url_for('dashboard') }}">
+        <label>
+            Nivel
+            <select name="nivell">
+                <option value="tots" {% if nivell=='tots' %}selected{% endif %}>-- Todos --</option>
+                {% for n in nivells %}
+                <option value="{{ n }}" {% if nivell==n %}selected{% endif %}>{{ n }}</option>
+                {% endfor %}
+            </select>
+        </label>
+
+        <label>
+            Buscar
+            <input type="text" name="search" value="{{ search }}" placeholder="Nombre del territorio...">
+        </label>
+
+        <label>
+            Ordenar por
+            <select name="order">
+                <option value="lloguer" {% if order=='lloguer' %}selected{% endif %}>Alquiler</option>
+                <option value="variacio" {% if order=='variacio' %}selected{% endif %}>Variación %</option>
+                <option value="nom" {% if order=='nom' %}selected{% endif %}>Nombre</option>
+            </select>
+        </label>
+
+        <label>
+            Dirección
+            <select name="direccion">
+                <option value="desc" {% if direccion=='desc' %}selected{% endif %}>Descendente</option>
+                <option value="asc" {% if direccion=='asc' %}selected{% endif %}>Ascendente</option>
+            </select>
+        </label>
+
+        <label>
+            Vista
+            <select name="vista">
+                <option value="tarjetas" {% if vista=='tarjetas' %}selected{% endif %}>Tarjetas</option>
+                <option value="graficos" {% if vista=='graficos' %}selected{% endif %}>Gráficos</option>
+                <option value="ambos" {% if vista=='ambos' %}selected{% endif %}>Ambos</option>
+            </select>
+        </label>
+
+        <input type="submit" value="Aplicar">
+    </form>
+
+    <p class="resultats">{{ cards|length }} territorios</p>
+
+    <!-- =========================================================
+         MAPA (solo si filtro = Barrio)
+    ========================================================== -->
+    {% if mostrar_mapa %}
+    <section class="chart-container">
+        <div class="map-header">
+            <div>
+                <h2 id="mapa-nombre" style="margin: 0; font-size: 1.2rem;">Ninguno seleccionado</h2>
+                <p id="rent-info"></p>
+            </div>
+            <button id="mapa-reset" class="chart-button">Resetear vista</button>
+        </div>
+        <div id="mapa" data-geo="{{ url_for('static', filename='barris.json') }}"></div>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         INSIGHTS
+    ========================================================== -->
+    {% if nivell == "tots" and vista != 'graficos' and insights %}
+    <section class="explicacio">
+        <h2>Insight de todos los niveles</h2>
+        <div class="insights">
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Más caro</p>
+                <h3>{{ insights.caro.territori }} ({{ insights.caro.nivell }})</h3>
+                <p class="preu">{{ "%.2f"|format(insights.caro.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Más barato</p>
+                <h3>{{ insights.barato.territori }} ({{ insights.barato.nivell }})</h3>
+                <p class="preu">{{ "%.2f"|format(insights.barato.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Diferencia</p>
+                <h3>{{ "%.2f"|format(insights.caro.lloguer - insights.barato.lloguer) }} €</h3>
+                <p class="preu" style="font-size: 1rem; color: var(--text-muted);">entre el más caro y el más barato</p>
+            </div>
+        </div>
+    </section>
+    {% elif nivell != "tots" and vista != 'graficos' and insights %}
+    <section class="explicacio">
+        <h2>Insights {{ nivell }}</h2>
+        <div class="insights">
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Más caro</p>
+                <h3>{{ insights.caro.territori }}</h3>
+                <p class="preu">{{ "%.2f"|format(insights.caro.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Más barato</p>
+                <h3>{{ insights.barato.territori }}</h3>
+                <p class="preu">{{ "%.2f"|format(insights.barato.lloguer) }} €/mes</p>
+            </div>
+            <div class="insight">
+                <p
+                    style="margin: 0; font-family: var(--font-mono); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint);">
+                    Diferencia</p>
+                <h3>{{ "%.2f"|format(insights.caro.lloguer - insights.barato.lloguer) }} €</h3>
+                <p class="preu" style="font-size: 1rem; color: var(--text-muted);">entre el más caro y el más barato</p>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         AVISOS POR NIVEL
+    ========================================================== -->
+    {% if nivell == "Ambit metropolita" %}
+    <section class="explicacio-anio">
+        <h2>Àmbit Metropolità — desde 2005</h2>
+        <p>Esta agrupación supramunicipal depende de los datos del INCASÒL (no del Ayuntamiento), por lo que su serie
+            arranca en 2005 junto con la de Catalunya.</p>
+    </section>
+    {% elif nivell == "Barrio" %}
+    <section class="explicacio-anio">
+        <h2>Barrio — desde 2014</h2>
+        <p>La división oficial en 73 barrios se aprobó en 2006 y no fue hasta 2014 cuando se dispuso de sistemas que
+            ubicaran cada contrato de alquiler en su barrio exacto.</p>
+    </section>
+    {% elif nivell == "Ciutat" %}
+    <section class="explicacio-anio">
+        <h2>Ciutat Barcelona — desde 2000</h2>
+        <p>El Ayuntamiento de Barcelona dispone de registros estadísticos históricos propios consolidados a nivel
+            municipal desde el inicio de la serie en el año 2000.</p>
+    </section>
+    {% elif nivell == "Districte" %}
+    <section class="explicacio-anio">
+        <h2>Districte — desde 2000</h2>
+        <p>La división administrativa de la ciudad en 10 distritos ya estaba vigente desde 1984, lo que permitió
+            desagregar los datos municipales desde el año 2000.</p>
+    </section>
+    {% elif nivell == "Catalunya" %}
+    <section class="explicacio-anio">
+        <h2>Catalunya — desde 2005</h2>
+        <p>La Generalitat (INCASÒL) comenzó a publicar esta serie estadística agregada para todo el territorio catalán a
+            partir de 2005 tras sistematizar el registro de fianzas.</p>
+    </section>
+    {% endif %}
+
+    <!-- =========================================================
+         TARJETAS DE TERRITORIOS
+         Si mostrar_mapa=True, añadimos data-barri para interacción
+    ========================================================== -->
+    {% if cards|length == 0 %}
+    <section class="explicacio">
+        <p>No se encontraron territorios con estos filtros.</p>
+    </section>
+    {% endif %}
+
+    {% if vista in ['tarjetas', 'ambos'] %}
+    <div class="targetes" id="barrios-grid">
+        {% for card in cards %}
+        <div class="targeta {% if mostrar_mapa %}targeta-barri{% endif %}" {% if mostrar_mapa
+            %}data-barri="{{ card.territori }}" {% endif %}>
+            <span class="etiqueta">{{ card.nivell }}</span>
+            <h3>{{ card.territori }}</h3>
+            <p class="preu">{{ "%.0f"|format(card.lloguer) }} €/mes</p>
+            <p class="{{ 'puja' if card.variacio >= 0 else 'baixa' }}">
+                {{ '▲' if card.variacio >= 0 else '▼' }} {{ "%.1f"|format(card.variacio) }}% desde 2014
+            </p>
+            <details>
+                <summary>Ver más</summary>
+                <p>Alquiler en 2014: {{ "%.0f"|format(card.lloguer_base) }} €</p>
+                <p>Diferencia: {{ "%+.0f"|format(card.diferencia) }} €</p>
+                <a class="veure-anys" href="{{ url_for('detail', nom=card.territori) }}">Ver alquiler por año →</a>
+            </details>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- =========================================================
+         GRÁFICA
+    ========================================================== -->
+    {% if vista in ['graficos', 'ambos'] %}
+    {% if nivell == "tots" %}
+    <section class="explicacio">
+        <h2>Selecciona un nivel</h2>
+        <p>El gráfico compara territorios del mismo nivel. Elige Barrio, Districte, etc. en el filtro "Nivel" para ver
+            la diferencia entre ellos.</p>
+    </section>
+    {% elif cards|length > 0 %}
+    <section class="chart-container">
+        <div class="targeta-grafica">
+            <h2>{{ nivell }}</h2>
+            <p><strong>Cómo leerla:</strong> cada barra es un territorio y su longitud es el alquiler medio mensual en
+                2025. Se muestran los 10 más caros según el filtro.</p>
+            <img src="{{ url_for('static', filename='grafica.png') }}" alt="Gráfico de alquiler">
+        </div>
+    </section>
+    {% endif %}
+    {% endif %}
+
+    <!-- =========================================================
+         FUENTE Y METODOLOGÍA
+    ========================================================== -->
+    <section class="explicacio">
+        <h2>Fuente y metodología</h2>
+    
+        <h3 style="margin-top: var(--s-4); font-size: 1.1rem; color: var(--accent);">
+            📊 Datos del alquiler
+        </h3>
+        <p>
+            <strong>Portal de Datos Abiertos del Ayuntamiento de Barcelona</strong><br>
+            Fuente:
+            <a href="https://portaldades.ajuntament.barcelona.cat/es/estad%C3%ADsticas/b37xv8wcjh" target="_blank"
+                rel="noopener">
+                Precio medio (€) del alquiler de viviendas
+            </a>
+        </p>
+        <ul>
+            <li><strong>Unidad:</strong> media mensual en euros.</li>
+            <li><strong>Licencia:</strong> CC BY 4.0.</li>
+            <li><strong>Publicación:</strong> 22/11/2026.</li>
+            <li>Los valores "<strong>–</strong>" indican que no hay un dato disponible; no se consideran cero.</li>
+            <li>El CSV utiliza punto y coma para separar columnas y coma para los decimales; la aplicación adapta el formato
+                decimal para poder realizar los cálculos.</li>
+        </ul>
+    
+        <h3 style="margin-top: var(--s-5); font-size: 1.1rem; color: var(--accent);">
+            🗺️ Mapa interactivo (dashboard principal)
+        </h3>
+        <p>
+            <strong>OpenData Barcelona — Unitats Administratives</strong><br>
+            Fuente:
+            <a href="https://opendata-ajuntament.barcelona.cat/data/en/dataset/20170706-districtes-barris" target="_blank" rel="noopener">
+                Límites administrativos de los barrios de Barcelona
+            </a>
+        </p>
+        <ul>
+            <li><strong>Formato original:</strong> TopoJSON (Topology).</li>
+            <li><strong>Conversión:</strong> de TopoJSON a GeoJSON mediante la librería
+                <a href="https://github.com/topojson/topojson-client" target="_blank" rel="noopener">topojson-client</a>.
+            </li>
+            <li><strong>Renderizado:</strong> librería
+                <a href="https://leafletjs.com/" target="_blank" rel="noopener">Leaflet</a>
+                sobre un mapa base de
+                <a href="https://www.openstreetmap.org/" target="_blank" rel="noopener">OpenStreetMap</a>.
+            </li>
+            <li><strong>Nota técnica:</strong> el CSV original tenía problemas de codificación (caracteres como
+                <em>el Barri Gòtic</em> aparecían como <em>el Barri G tic</em>). Se ha aplicado un mapeo explícito
+                (<code>BARRI_MAPPING</code>) para relacionar correctamente los nombres del GeoJSON con los del CSV.
+            </li>
+        </ul>
+    
+        <!-- ✅ Limitaciones dentro de <details> colapsable -->
+        <details style="margin-top: var(--s-5); padding-top: var(--s-3); border-top: 1px solid var(--border);">
+            <summary
+                style="cursor: pointer; list-style: none; user-select: none; font-family: var(--font-mono); font-size: .85rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); transition: color var(--t) var(--ease);">
+                Ver limitaciones y uso de los datos
+            </summary>
+            <ul style="margin-top: var(--s-3);">
+                <li>Este CSV tenía datos rotos (ej. <em>el Barri Gòtic</em>, <em>la Sagrada Família</em>…). No funcionaba
+                    con encoding UTF-8; se guardó el CSV con encoding ANSI y en <code>load_data()</code> se usa
+                    <code>latin-1</code> para poder leerlo.</li>
+                <li>Los valores "<strong>–</strong>" indican que no hay un dato disponible; no se consideran cero.</li>
+                <li>Los años sin dato no aparecen en la tabla ni en el gráfico.</li>
+                <li><strong>2026</strong> es un año parcial (datos incompletos), por lo que sus valores no son comparables
+                    con los años anteriores.</li>
+                <li>La columna "Cambio %" muestra la variación respecto al año <strong>inmediatamente anterior</strong>, no
+                    respecto a un año base fijo.</li>
+            </ul>
+        </details>
+    </section>
+
+    <!-- =========================================================
+         SCRIPTS DEL MAPA (solo si mostrar_mapa)
+    ========================================================== -->
+    {% if mostrar_mapa %}
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://unpkg.com/topojson-client@3"></script>
+    <script src="{{ url_for('static', filename='mapa.js') }}"></script>
+    {% endif %}
+</body>
+
+</html>
