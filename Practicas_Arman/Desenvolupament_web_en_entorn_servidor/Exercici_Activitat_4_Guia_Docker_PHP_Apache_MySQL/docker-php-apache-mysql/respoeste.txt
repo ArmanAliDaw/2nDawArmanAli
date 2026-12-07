@@ -1,0 +1,2 @@
+1. Per que el host de la base de dades es db i no localhost?
+Perque PHP i MySQL son en contenidors diferents. Els contenidors es comuniquen pel nom del servei, que es db.
